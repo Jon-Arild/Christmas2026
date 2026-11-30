@@ -1,0 +1,229 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { castVote, getReveal } from '../api.js'
+
+export default function Reveal({ token }) {
+  const [data, setData] = useState(null)
+  const [opened, setOpened] = useState(false)
+  const [error, setError] = useState(null)
+
+  const load = useCallback(async () => {
+    try {
+      const r = await getReveal(token)
+      if (r?.error) { setError(r.error); return }
+      setData(r)
+      setError(null)
+    } catch (e) {
+      console.error(e)
+      setError('network')
+    }
+  }, [token])
+
+  useEffect(() => {
+    load()
+    const t = setInterval(load, 20000) // se de andres stemmer komme inn
+    return () => clearInterval(t)
+  }, [load])
+
+  if (error && !data) {
+    return (
+      <div className="card center">
+        <h1>Nesten …</h1>
+        <p>Vi fikk ikke åpnet gaven akkurat nå. Prøv igjen om litt.</p>
+        <button className="btn" onClick={load}>Prøv igjen</button>
+      </div>
+    )
+  }
+  if (!data) return <div className="loader">❄</div>
+
+  const people = data.members.length + 2 // + mamma og pappa
+
+  if (!opened) {
+    return (
+      <div className="card center gift-card fade-in">
+        <button className="gift" onClick={() => setOpened(true)} aria-label="Åpne gaven">🎁</button>
+        <h1>Gaven er klar!</h1>
+        <p>Trykk på pakken for å åpne den.</p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="reveal fade-in">
+      <section className="card center hero">
+        <p className="eyebrow">God jul fra mamma og pappa</p>
+        <h1 className="headline">Vi skal på tur –<br />hele familien!</h1>
+        <p className="lead">
+          Alle {people} sammen, store og små, drar på en felles familietur i 2027.
+          Men <strong>hvor</strong> og <strong>når</strong> bestemmer vi sammen. Det er her dere kommer inn.
+        </p>
+      </section>
+
+      <section>
+        <h2 className="section-title">De tre forslagene</h2>
+        <div className="destinations">
+          {data.destinations.map((d) => (
+            <article key={d.id} className="dest">
+              {d.image_url && <img src={d.image_url} alt="" loading="lazy" />}
+              <div className="dest-body">
+                <h3>{d.title}</h3>
+                {d.tagline && <p className="tagline">{d.tagline}</p>}
+                {d.description && <p>{d.description}</p>}
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section>
+        <h2 className="section-title">Når?</h2>
+        <div className="periods">
+          {data.periods.map((p) => (
+            <div key={p.id} className="period">
+              <b>{p.label}</b>
+              {p.detail && <span>{p.detail}</span>}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <VoteSection token={token} data={data} onSaved={load} />
+      <Tally data={data} />
+    </div>
+  )
+}
+
+function VoteSection({ token, data, onSaved }) {
+  const mine = data.members.filter((m) => m.household_id === data.household_id)
+  const closed = data.votes_close_at && new Date(data.votes_close_at) < new Date()
+
+  return (
+    <section>
+      <h2 className="section-title">Stem!</h2>
+      <p className="muted center-text">
+        Alle stemmer hver for seg. Foreldre stemmer for de minste. Dere kan endre stemmen helt til avstemningen stenger.
+      </p>
+      {closed && <p className="wrong center-text">Avstemningen er stengt.</p>}
+      <div className="voters">
+        {mine.map((m) => (
+          <VoteCard key={m.id} token={token} member={m} data={data} disabled={closed} onSaved={onSaved} />
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function VoteCard({ token, member, data, disabled, onSaved }) {
+  const [dest, setDest] = useState(member.destination_id)
+  const [period, setPeriod] = useState(member.period_id)
+  const [wish, setWish] = useState(member.wish ?? '')
+  const [status, setStatus] = useState(null)
+
+  const dirty =
+    dest !== member.destination_id || period !== member.period_id || (wish || '') !== (member.wish || '')
+  const hasVoted = Boolean(member.destination_id && member.period_id)
+
+  async function save() {
+    setStatus('saving')
+    try {
+      const r = await castVote(token, member.id, dest, period, wish)
+      if (r?.error) throw new Error(r.error)
+      setStatus('saved')
+      await onSaved()
+      setTimeout(() => setStatus(null), 2000)
+    } catch (e) {
+      console.error(e)
+      setStatus('error')
+    }
+  }
+
+  return (
+    <div className={`card voter ${hasVoted ? 'voted' : ''}`}>
+      <div className="voter-head">
+        <h3>{member.is_child ? '🧒' : '🙂'} {member.name}</h3>
+        {hasVoted && !dirty && <span className="badge">Har stemt ✓</span>}
+      </div>
+
+      <p className="label">Reisemål</p>
+      <div className="chips">
+        {data.destinations.map((d) => (
+          <button key={d.id} className={`chip ${dest === d.id ? 'on' : ''}`} disabled={disabled}
+                  onClick={() => setDest(d.id)}>
+            {d.title}
+          </button>
+        ))}
+      </div>
+
+      <p className="label">Tidspunkt</p>
+      <div className="chips">
+        {data.periods.map((p) => (
+          <button key={p.id} className={`chip ${period === p.id ? 'on' : ''}`} disabled={disabled}
+                  onClick={() => setPeriod(p.id)}>
+            {p.label}
+          </button>
+        ))}
+      </div>
+
+      <p className="label">Ønske til turen (valgfritt)</p>
+      <input className="input small" value={wish} disabled={disabled} maxLength={200}
+             onChange={(e) => setWish(e.target.value)} placeholder="F.eks. «Bade hver dag!»" />
+
+      <button className="btn btn-gold" disabled={disabled || !dest || !period || !dirty || status === 'saving'}
+              onClick={save}>
+        {status === 'saving' ? 'Lagrer …' : status === 'saved' ? 'Lagret! 🎉' : hasVoted ? 'Endre stemme' : 'Lagre stemme'}
+      </button>
+      {status === 'error' && <p className="wrong">Kunne ikke lagre. Prøv igjen.</p>}
+    </div>
+  )
+}
+
+function Tally({ data }) {
+  const voted = data.members.filter((m) => m.destination_id && m.period_id)
+
+  const count = useMemo(() => {
+    const c = {}
+    for (const m of voted) {
+      c[m.destination_id] = (c[m.destination_id] || 0) + 1
+      c[m.period_id] = (c[m.period_id] || 0) + 1
+    }
+    return c
+  }, [voted])
+
+  const max = Math.max(1, voted.length)
+  const wishes = data.members.filter((m) => m.wish)
+
+  return (
+    <section className="card">
+      <h2 className="section-title">Slik står det nå</h2>
+      <p className="muted">{voted.length} av {data.members.length} har stemt</p>
+
+      {[{ title: 'Reisemål', items: data.destinations }, { title: 'Tidspunkt', items: data.periods }].map((g) => (
+        <div key={g.title} className="bars">
+          <p className="label">{g.title}</p>
+          {g.items.map((it) => (
+            <div key={it.id} className="bar-row">
+              <span className="bar-label">{it.title ?? it.label}</span>
+              <div className="bar"><div style={{ width: `${((count[it.id] || 0) / max) * 100}%` }} /></div>
+              <span className="bar-num">{count[it.id] || 0}</span>
+            </div>
+          ))}
+        </div>
+      ))}
+
+      <p className="label">Hvem har stemt</p>
+      <div className="who">
+        {data.members.map((m) => (
+          <span key={m.id} className={m.destination_id ? 'yes' : ''}>{m.name}</span>
+        ))}
+      </div>
+
+      {wishes.length > 0 && (
+        <>
+          <p className="label">Ønsker</p>
+          <ul className="wishes">
+            {wishes.map((m) => <li key={m.id}><b>{m.name}:</b> {m.wish}</li>)}
+          </ul>
+        </>
+      )}
+    </section>
+  )
+}
