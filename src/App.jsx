@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { getState } from './api.js'
+import { getState, resetTest } from './api.js'
 import Snow from './components/Snow.jsx'
 import Intro from './components/Intro.jsx'
 import Quiz from './components/Quiz.jsx'
@@ -24,6 +24,8 @@ export default function App() {
   const [started, setStarted] = useState(false)
   // Forskjellen mellom serverens klokke og telefonens klokke (ms).
   const [clockOffset, setClockOffset] = useState(0)
+  // Økes ved nullstilling av testfamilien, så alle skjermer starter på nytt.
+  const [runId, setRunId] = useState(0)
 
   const load = useCallback(async () => {
     if (!token) return
@@ -40,6 +42,19 @@ export default function App() {
   }, [token])
 
   useEffect(() => { load() }, [load])
+
+  async function restartTest() {
+    try {
+      await resetTest(token)
+      setStarted(false)
+      setState(null)
+      setRunId((n) => n + 1)
+      await load()
+    } catch (e) {
+      console.error(e)
+      alert('Kunne ikke nullstille testen.')
+    }
+  }
 
   let screen
   if (!token || error === 'invalid_token') {
@@ -74,7 +89,13 @@ export default function App() {
   return (
     <>
       <Snow />
-      <main className="shell">{screen}</main>
+      {state?.is_test && (
+        <div className="testbar">
+          <span>🧪 Testmodus – teller ikke med hos de andre</span>
+          <button onClick={restartTest}>Start på nytt</button>
+        </div>
+      )}
+      <main className="shell" key={runId}>{screen}</main>
     </>
   )
 }

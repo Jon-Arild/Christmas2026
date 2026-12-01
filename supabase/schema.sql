@@ -1,6 +1,7 @@
 -- =====================================================================
 --  Julegave 2026 – database
---  Kjør hele denne filen i Supabase → SQL Editor. Kjør deretter seed.sql.
+--  Kjør hele denne filen i Supabase → SQL Editor, deretter seed.sql.
+--  Filen kan kjøres flere ganger (oppdaterer eksisterende database).
 --
 --  Sikkerhet: Alle tabeller har RLS slått på UTEN policies, så den
 --  offentlige anon-nøkkelen kan ikke lese noe direkte. All tilgang går
@@ -9,8 +10,8 @@
 -- =====================================================================
 
 create table if not exists settings (
-  id            int primary key default 1 check (id = 1),
-  reveal_at     timestamptz not null,          -- når avsløringen åpner
+  id             int primary key default 1 check (id = 1),
+  reveal_at      timestamptz not null,         -- når avsløringen åpner
   votes_close_at timestamptz                   -- valgfritt: når avstemningen stenger
 );
 
@@ -22,6 +23,9 @@ create table if not exists households (
   sort        int not null default 0,
   solved_at   timestamptz
 );
+-- Testfamilie: egen tidslås, teller ikke med hos de andre, kan nullstilles.
+alter table households add column if not exists is_test boolean not null default false;
+alter table households add column if not exists reveal_at_override timestamptz;
 
 create table if not exists members (
   id            serial primary key,
@@ -56,6 +60,9 @@ create table if not exists destinations (
   image_url   text,
   sort        int not null default 0
 );
+alter table destinations add column if not exists emoji      text;
+alter table destinations add column if not exists highlights text[];
+alter table destinations add column if not exists is_custom  boolean not null default false;
 
 create table if not exists periods (
   id     text primary key,
@@ -71,6 +78,7 @@ create table if not exists votes (
   wish           text,
   updated_at     timestamptz not null default now()
 );
+alter table votes add column if not exists custom_destination text;
 
 alter table settings          enable row level security;
 alter table households        enable row level security;
@@ -98,10 +106,13 @@ language sql stable security definer set search_path = public as $$
   select * from households where token = lower(trim(p_token)) limit 1
 $$;
 
-create or replace function is_revealed() returns boolean
+-- Når avsløringen åpner for akkurat denne familien.
+create or replace function reveal_time(h households) returns timestamptz
 language sql stable security definer set search_path = public as $$
-  select now() >= (select reveal_at from settings where id = 1)
+  select coalesce(h.reveal_at_override, (select reveal_at from settings where id = 1))
 $$;
+
+drop function if exists is_revealed();
 
 -- ---------------------------------------------------------------------
 --  API (kalles fra appen via supabase.rpc)
@@ -120,6 +131,7 @@ begin
 
   return jsonb_build_object(
     'household', jsonb_build_object('id', h.id, 'name', h.name, 'greeting', h.greeting),
+    'is_test', h.is_test,
     'solved', h.solved_at is not null,
     'questions', coalesce((
       select jsonb_agg(jsonb_build_object(
@@ -134,14 +146,14 @@ begin
         on sq.question_id = q.id and sq.household_id = h.id
       where q.household_id = h.id), '[]'::jsonb),
     'progress', jsonb_build_object(
-      'solved',  (select count(*) from households where solved_at is not null),
-      'total',   (select count(*) from households),
+      'solved',   (select count(*) from households where solved_at is not null and not is_test),
+      'total',    (select count(*) from households where not is_test),
       'families', (select jsonb_agg(jsonb_build_object('name', name, 'solved', solved_at is not null) order by sort)
-                   from households)
+                   from households where not is_test)
     ),
     'server_now', now(),
-    'reveal_at', (select reveal_at from settings where id = 1),
-    'revealed', is_revealed()
+    'reveal_at', reveal_time(h),
+    'revealed', now() >= reveal_time(h)
   );
 end $$;
 
@@ -177,14 +189,19 @@ begin
                       where s.household_id = h.id and s.question_id = q.id);
 
     if remaining = 0 and h.solved_at is null then
-      update households set solved_at = now() where id = h.id;
+      update households
+         set solved_at = now(),
+             -- Testfamilien får en kort nedtelling, så hele løpet kan sjekkes.
+             reveal_at_override = case when is_test then now() + interval '20 seconds'
+                                       else reveal_at_override end
+       where id = h.id;
     end if;
   end if;
 
   return jsonb_build_object('correct', ok, 'quiz_solved', ok and remaining = 0);
 end $$;
 
--- Selve avsløringen. Returnerer ingenting før quizen er løst OG klokka har passert reveal_at.
+-- Selve avsløringen. Returnerer ingenting før quizen er løst OG klokka har passert avsløringstidspunktet.
 create or replace function get_reveal(p_token text) returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 declare
@@ -197,12 +214,13 @@ begin
   if h.solved_at is null then
     return jsonb_build_object('error', 'not_solved');
   end if;
-  if not is_revealed() then
+  if now() < reveal_time(h) then
     return jsonb_build_object('error', 'too_early');
   end if;
 
   return jsonb_build_object(
     'household_id', h.id,
+    'is_test', h.is_test,
     'votes_close_at', (select votes_close_at from settings where id = 1),
     'destinations', (select jsonb_agg(to_jsonb(d) order by d.sort) from destinations d),
     'periods',      (select jsonb_agg(to_jsonb(p) order by p.sort) from periods p),
@@ -214,53 +232,84 @@ begin
                'household_id', m.household_id,
                'household_name', hh.name,
                'destination_id', v.destination_id,
+               'custom_destination', v.custom_destination,
                'period_id', v.period_id,
                'wish', v.wish
              ) order by hh.sort, m.sort)
       from members m
       join households hh on hh.id = m.household_id
-      left join votes v on v.member_id = m.id)
+      left join votes v on v.member_id = m.id
+      -- Testfamiliens personer vises bare for testfamilien selv.
+      where not hh.is_test or hh.id = h.id)
   );
 end $$;
 
 -- Lagrer (eller endrer) én persons stemme. Kun for medlemmer av egen familie.
+drop function if exists cast_vote(text, int, text, text, text);
 create or replace function cast_vote(p_token text, p_member_id int, p_destination_id text,
-                                     p_period_id text, p_wish text default null) returns jsonb
+                                     p_period_id text, p_wish text default null,
+                                     p_custom text default null) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
   h households;
   closes timestamptz;
+  custom boolean;
 begin
   h := household_for_token(p_token);
   if h.id is null then
     return jsonb_build_object('error', 'invalid_token');
   end if;
-  if h.solved_at is null or not is_revealed() then
+  if h.solved_at is null or now() < reveal_time(h) then
     return jsonb_build_object('error', 'locked');
   end if;
   select votes_close_at into closes from settings where id = 1;
-  if closes is not null and now() > closes then
+  if closes is not null and now() > closes and not h.is_test then
     return jsonb_build_object('error', 'closed');
   end if;
   if not exists (select 1 from members where id = p_member_id and household_id = h.id) then
     return jsonb_build_object('error', 'wrong_household');
   end if;
 
-  insert into votes (member_id, destination_id, period_id, wish, updated_at)
-  values (p_member_id, p_destination_id, p_period_id, nullif(trim(p_wish), ''), now())
-  on conflict (member_id) do update
-    set destination_id = excluded.destination_id,
-        period_id      = excluded.period_id,
-        wish           = excluded.wish,
-        updated_at     = now();
+  select is_custom into custom from destinations where id = p_destination_id;
+  if custom and nullif(trim(p_custom), '') is null then
+    return jsonb_build_object('error', 'custom_missing');
+  end if;
 
+  insert into votes (member_id, destination_id, custom_destination, period_id, wish, updated_at)
+  values (p_member_id, p_destination_id,
+          case when custom then left(trim(p_custom), 120) end,
+          p_period_id, left(nullif(trim(p_wish), ''), 200), now())
+  on conflict (member_id) do update
+    set destination_id     = excluded.destination_id,
+        custom_destination = excluded.custom_destination,
+        period_id          = excluded.period_id,
+        wish               = excluded.wish,
+        updated_at         = now();
+
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- Nullstiller testfamilien (virker bare for testfamilien).
+create or replace function reset_test(p_token text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  h households;
+begin
+  h := household_for_token(p_token);
+  if h.id is null or not h.is_test then
+    return jsonb_build_object('error', 'not_test');
+  end if;
+  delete from solved_questions where household_id = h.id;
+  delete from votes where member_id in (select id from members where household_id = h.id);
+  update households set solved_at = null, reveal_at_override = '2100-01-01' where id = h.id;
   return jsonb_build_object('ok', true);
 end $$;
 
 -- Bare API-funksjonene skal kunne kalles fra appen.
 revoke all on function household_for_token(text) from public, anon, authenticated;
-revoke all on function is_revealed() from public, anon, authenticated;
-grant execute on function get_state(text)                         to anon;
-grant execute on function check_answer(text, int, text)           to anon;
-grant execute on function get_reveal(text)                        to anon;
-grant execute on function cast_vote(text, int, text, text, text)  to anon;
+revoke all on function reveal_time(households)  from public, anon, authenticated;
+grant execute on function get_state(text)                               to anon;
+grant execute on function check_answer(text, int, text)                 to anon;
+grant execute on function get_reveal(text)                              to anon;
+grant execute on function cast_vote(text, int, text, text, text, text)  to anon;
+grant execute on function reset_test(text)                              to anon;

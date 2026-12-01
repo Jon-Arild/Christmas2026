@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { castVote, getReveal } from '../api.js'
 
+const INCLUDED = [
+  ['✈️', 'Fly tur–retur'],
+  ['🏨', 'Hotell for alle'],
+  ['🍝', 'All mat og drikke'],
+  ['🎟️', 'Billetter og aktiviteter'],
+]
+
 export default function Reveal({ token }) {
   const [data, setData] = useState(null)
   const [opened, setOpened] = useState(false)
@@ -35,7 +42,7 @@ export default function Reveal({ token }) {
   }
   if (!data) return <div className="loader">❄</div>
 
-  const people = data.members.length + 2 // + mamma og pappa
+  const people = data.members.filter((m) => !data.is_test || m.household_id !== data.household_id).length + 2
 
   if (!opened) {
     return (
@@ -54,20 +61,40 @@ export default function Reveal({ token }) {
         <h1 className="headline">Vi skal på tur –<br />hele familien!</h1>
         <p className="lead">
           Alle {people} sammen, store og små, drar på en felles familietur i 2027.
+        </p>
+
+        <div className="ai-badge">ALL INCLUSIVE</div>
+        <p className="lead">
+          <strong>Mamma og pappa betaler alt.</strong> Dere trenger bare å pakke kofferten.
+        </p>
+        <ul className="included">
+          {INCLUDED.map(([icon, text]) => (
+            <li key={text}><span>{icon}</span>{text}</li>
+          ))}
+        </ul>
+
+        <p className="lead">
           Men <strong>hvor</strong> og <strong>når</strong> bestemmer vi sammen. Det er her dere kommer inn.
         </p>
       </section>
 
       <section>
-        <h2 className="section-title">De tre forslagene</h2>
+        <h2 className="section-title">Hvor skal vi?</h2>
         <div className="destinations">
           {data.destinations.map((d) => (
-            <article key={d.id} className="dest">
-              {d.image_url && <img src={d.image_url} alt="" loading="lazy" />}
+            <article key={d.id} className={`dest ${d.is_custom ? 'dest-custom' : ''}`}>
+              {d.image_url
+                ? <img src={d.image_url} alt="" loading="lazy" />
+                : <div className={`dest-head dest-${d.sort}`}><span>{d.emoji}</span></div>}
               <div className="dest-body">
                 <h3>{d.title}</h3>
                 {d.tagline && <p className="tagline">{d.tagline}</p>}
                 {d.description && <p>{d.description}</p>}
+                {d.highlights?.length > 0 && (
+                  <ul className="highlights">
+                    {d.highlights.map((h) => <li key={h}>{h}</li>)}
+                  </ul>
+                )}
               </div>
             </article>
           ))}
@@ -94,7 +121,7 @@ export default function Reveal({ token }) {
 
 function VoteSection({ token, data, onSaved }) {
   const mine = data.members.filter((m) => m.household_id === data.household_id)
-  const closed = data.votes_close_at && new Date(data.votes_close_at) < new Date()
+  const closed = !data.is_test && data.votes_close_at && new Date(data.votes_close_at) < new Date()
 
   return (
     <section>
@@ -114,18 +141,24 @@ function VoteSection({ token, data, onSaved }) {
 
 function VoteCard({ token, member, data, disabled, onSaved }) {
   const [dest, setDest] = useState(member.destination_id)
+  const [custom, setCustom] = useState(member.custom_destination ?? '')
   const [period, setPeriod] = useState(member.period_id)
   const [wish, setWish] = useState(member.wish ?? '')
   const [status, setStatus] = useState(null)
 
+  const isCustom = data.destinations.find((d) => d.id === dest)?.is_custom
   const dirty =
-    dest !== member.destination_id || period !== member.period_id || (wish || '') !== (member.wish || '')
+    dest !== member.destination_id ||
+    period !== member.period_id ||
+    (wish || '') !== (member.wish || '') ||
+    (isCustom && (custom || '') !== (member.custom_destination || ''))
   const hasVoted = Boolean(member.destination_id && member.period_id)
+  const complete = dest && period && (!isCustom || custom.trim())
 
   async function save() {
     setStatus('saving')
     try {
-      const r = await castVote(token, member.id, dest, period, wish)
+      const r = await castVote(token, member.id, dest, period, wish, isCustom ? custom : null)
       if (r?.error) throw new Error(r.error)
       setStatus('saved')
       await onSaved()
@@ -148,10 +181,14 @@ function VoteCard({ token, member, data, disabled, onSaved }) {
         {data.destinations.map((d) => (
           <button key={d.id} className={`chip ${dest === d.id ? 'on' : ''}`} disabled={disabled}
                   onClick={() => setDest(d.id)}>
-            {d.title}
+            {d.emoji} {d.title}
           </button>
         ))}
       </div>
+      {isCustom && (
+        <input className="input small custom-input" value={custom} disabled={disabled} maxLength={120}
+               onChange={(e) => setCustom(e.target.value)} placeholder="Hvor vil du heller?" autoFocus />
+      )}
 
       <p className="label">Tidspunkt</p>
       <div className="chips">
@@ -167,7 +204,7 @@ function VoteCard({ token, member, data, disabled, onSaved }) {
       <input className="input small" value={wish} disabled={disabled} maxLength={200}
              onChange={(e) => setWish(e.target.value)} placeholder="F.eks. «Bade hver dag!»" />
 
-      <button className="btn btn-gold" disabled={disabled || !dest || !period || !dirty || status === 'saving'}
+      <button className="btn btn-gold" disabled={disabled || !complete || !dirty || status === 'saving'}
               onClick={save}>
         {status === 'saving' ? 'Lagrer …' : status === 'saved' ? 'Lagret! 🎉' : hasVoted ? 'Endre stemme' : 'Lagre stemme'}
       </button>
@@ -189,6 +226,7 @@ function Tally({ data }) {
   }, [voted])
 
   const max = Math.max(1, voted.length)
+  const suggestions = data.members.filter((m) => m.custom_destination)
   const wishes = data.members.filter((m) => m.wish)
 
   return (
@@ -201,13 +239,22 @@ function Tally({ data }) {
           <p className="label">{g.title}</p>
           {g.items.map((it) => (
             <div key={it.id} className="bar-row">
-              <span className="bar-label">{it.title ?? it.label}</span>
+              <span className="bar-label">{it.emoji ? `${it.emoji} ` : ''}{it.title ?? it.label}</span>
               <div className="bar"><div style={{ width: `${((count[it.id] || 0) / max) * 100}%` }} /></div>
               <span className="bar-num">{count[it.id] || 0}</span>
             </div>
           ))}
         </div>
       ))}
+
+      {suggestions.length > 0 && (
+        <>
+          <p className="label">Egne forslag</p>
+          <ul className="wishes">
+            {suggestions.map((m) => <li key={m.id}><b>{m.name}:</b> {m.custom_destination}</li>)}
+          </ul>
+        </>
+      )}
 
       <p className="label">Hvem har stemt</p>
       <div className="who">

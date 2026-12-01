@@ -19,11 +19,14 @@ export const checkAnswer = (token, questionId, answer) =>
 
 export const getReveal = (token) => rpc('get_reveal', { p_token: token })
 
-export const castVote = (token, memberId, destinationId, periodId, wish) =>
+export const castVote = (token, memberId, destinationId, periodId, wish, custom) =>
   rpc('cast_vote', {
     p_token: token,
     p_member_id: memberId,
     p_destination_id: destinationId,
     p_period_id: periodId,
     p_wish: wish ?? null,
+    p_custom: custom ?? null,
   })
+
+export const resetTest = (token) => rpc('reset_test', { p_token: token })

@@ -227,3 +227,46 @@ form { display: flex; flex-direction: column; }
   .snow { display: none; }
   .gift, .loader, .pulse { animation: none; }
 }
+
+/* Testmodus */
+.testbar {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  padding: 10px 16px; font-size: 0.85rem; font-weight: 500;
+  background: #3a2a00; color: var(--gold-2); border-bottom: 1px solid rgba(232, 194, 106, 0.4);
+}
+.testbar button {
+  background: var(--gold); color: #2a1d05; border: none; border-radius: 999px;
+  padding: 6px 14px; font: 600 0.85rem var(--sans); cursor: pointer; white-space: nowrap;
+}
+
+/* All inclusive */
+.ai-badge {
+  display: inline-block; margin: 10px 0 14px;
+  padding: 8px 18px; border-radius: 999px;
+  font: 800 0.95rem var(--sans); letter-spacing: 0.18em;
+  color: #2a1d05; background: linear-gradient(180deg, var(--gold-2), var(--gold));
+  box-shadow: 0 8px 24px rgba(232, 194, 106, 0.35);
+}
+.included {
+  list-style: none; padding: 0; margin: 4px 0 22px;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: left;
+}
+.included li {
+  display: flex; align-items: center; gap: 10px;
+  background: rgba(0, 0, 0, 0.22); border: 1px solid var(--card-border);
+  border-radius: 14px; padding: 12px; font-weight: 500; font-size: 0.95rem;
+}
+.included span { font-size: 1.4rem; }
+
+/* Reisemål uten bilde */
+.dest-head { height: 130px; display: grid; place-items: center; }
+.dest-head span { font-size: 4rem; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.35)); }
+.dest-1 { background: linear-gradient(135deg, #3b4fa8, #8f6fd6); }
+.dest-2 { background: linear-gradient(135deg, #1f7a8c, #5fb3a8); }
+.dest-3 { background: linear-gradient(135deg, #b8452e, #e8a54a); }
+.dest-4 { background: linear-gradient(135deg, #3a3f55, #6b7090); }
+.dest-custom { border-style: dashed; }
+.highlights { margin: 0 0 14px; padding-left: 18px; }
+.highlights li { margin-bottom: 4px; }
+.custom-input { margin-top: 10px; margin-bottom: 0; }

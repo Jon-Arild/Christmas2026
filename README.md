@@ -8,7 +8,7 @@ En QR-kode i gaven → personlig quiz → låst til julaften kl. 21:00 → avsl�
 2. Lenken åpner en quiz med 4 spørsmål laget for den familien. Hint vises etter første feilsvar.
 3. Når quizen er løst kommer de til en nedtelling og ser hvor mange av de andre familiene som er ferdige.
 4. Julaften kl. 21:00 åpnes gaven: «Vi skal på tur», tre forslag til reisemål og to tidspunkt.
-5. Hver person stemmer (foreldre stemmer for de minste) og kan legge igjen et ønske. Alle ser stillingen live.
+5. Hver person stemmer på reisemål (eller skriver inn et eget forslag) og tidspunkt, og kan legge igjen et ønske. Alle ser stillingen live.
 
 **Sikkerhet:** Fasit, reisemål og tidslåsen ligger kun i Supabase. Appen får ikke se innholdet før serveren
 har sjekket at quizen er løst og at klokka har passert 21:00, så det hjelper ikke å stille på klokka på telefonen
@@ -32,19 +32,21 @@ Lokalt: `cp .env.example .env.local`, fyll inn, `npm install`, `npm run dev`.
 Seed-filen kan kjøres på nytt etter endringer. Den nullstiller alt, også stemmer og quiz-fremdrift, så **ikke kjør den etter julaften**.
 For endringer etter julaften: bruk Table Editor i Supabase.
 
-## Testing
+## Testing – testfamilien
 
-Test hele løpet før julaften:
+Bruk testlenken når som helst: `https://julegave2026-ludvigsen.vercel.app/?k=pb9d6ni6pk7a`
+
+- Quizen har 3 spørsmål (svar: **9**, **nisse**, **håndkle**).
+- Etter quizen kommer en nedtelling på 20 sekunder, og deretter avsløringen og avstemningen.
+- En gul linje øverst viser at du er i testmodus. Knappen **Start på nytt** nullstiller testen.
+- Testfamilien teller ikke med i fremdriften, og stemmene vises ikke for de andre.
+
+Vil du teste en ekte familie, kan du nullstille den etterpå:
 
 ```sql
--- Åpne avsløringen nå
-update settings set reveal_at = now() - interval '1 minute';
--- Nullstill én familie
 delete from solved_questions where household_id = 'sarah';
 update households set solved_at = null where id = 'sarah';
 delete from votes where member_id in (select id from members where household_id = 'sarah');
--- HUSK: sett tilbake før gavene deles ut (eller kjør seed.sql på nytt)
-update settings set reveal_at = '2026-12-24 21:00:00+01';
 ```
 
 Sjekk QR-kodene med flere telefoner (iPhone og Android) etter at de er skrevet ut.

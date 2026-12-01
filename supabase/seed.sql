@@ -28,6 +28,13 @@ insert into households (id, name, token, greeting, sort) values
   ('sarah', 'Sarah', 'ybmk7bw5x7dv',
    'God jul, Sarah! Denne gaven må du jobbe litt for …', 5);
 
+-- Testfamilien: for mamma og pappa. Kan kjøres når som helst – nedtellingen er 20 sekunder
+-- etter at quizen er løst. Teller ikke med i fremdriften eller stemmene til de andre.
+insert into households (id, name, token, greeting, sort, is_test, reveal_at_override) values
+  ('test', 'Testfamilien', 'pb9d6ni6pk7a',
+   'God jul, Testfamilien! Her kan dere prøve hele løpet så mange ganger dere vil.', 99,
+   true, '2100-01-01');
+
 -- ---------------------------------------------------------------------
 --  Personer (hver person stemmer selv – foreldre stemmer for de minste)
 -- ---------------------------------------------------------------------
@@ -49,7 +56,10 @@ insert into members (household_id, name, is_child, sort) values
   ('emilie-tommy',      'Lavrans',     true,  5),
   ('jonathan-nelly',    'Jonathan',    false, 1),
   ('jonathan-nelly',    'Nelly',       false, 2),
-  ('sarah',             'Sarah',       false, 1);
+  ('sarah',             'Sarah',       false, 1),
+  ('test',              'Mamma (test)', false, 1),
+  ('test',              'Pappa (test)', false, 2),
+  ('test',              'Barnebarn (test)', true, 3);
 
 -- ---------------------------------------------------------------------
 --  Quiz – 4 spørsmål per familie.
@@ -105,21 +115,40 @@ insert into questions (household_id, position, prompt, hint, accepted_answers) v
   ('sarah', 3, 'TODO: Et spørsmål bare du kan svare på (f.eks. et barndomsminne)',
    'TODO: hint', array['nisse']),
   ('sarah', 4, 'TODO: Et spørsmål til',
-   'TODO: hint', array['nisse']);
+   'TODO: hint', array['nisse']),
+
+  -- Testfamilien
+  ('test', 1, 'Testspørsmål 1: Hvor mange barnebarn har dere?',
+   'Svaret er 9.', array['9', 'ni']),
+  ('test', 2, 'Testspørsmål 2: Skriv «nisse» (prøv gjerne et feil svar først for å se hintet)',
+   'Svaret er nisse.', array['nisse']),
+  ('test', 3, 'Testspørsmål 3: Hva blir våtere jo mer det tørker?',
+   'Svaret er håndkle.', array['håndkle', 'håndkleet', 'et håndkle', 'handkle']);
 
 -- ---------------------------------------------------------------------
---  De tre forslagene til reisemål
+--  Reisemål: tre forslag + «eget forslag».
+--  image_url er valgfri. Uten bilde vises et fargefelt med emojien.
+--  Legg gjerne inn egne bilder (f.eks. lastet opp til Supabase Storage).
 -- ---------------------------------------------------------------------
-insert into destinations (id, title, tagline, description, image_url, sort) values
-  ('forslag-a', 'TODO: Reisemål A', 'TODO: Kort slagord',
-   'TODO: 2–3 setninger om hva vi gjør der, hvor vi bor og hva barna kan glede seg til.',
-   'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=1200&q=70', 1),
-  ('forslag-b', 'TODO: Reisemål B', 'TODO: Kort slagord',
-   'TODO: 2–3 setninger om hva vi gjør der, hvor vi bor og hva barna kan glede seg til.',
-   'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=1200&q=70', 2),
-  ('forslag-c', 'TODO: Reisemål C', 'TODO: Kort slagord',
-   'TODO: 2–3 setninger om hva vi gjør der, hvor vi bor og hva barna kan glede seg til.',
-   'https://images.unsplash.com/photo-1499856871958-5b9627545d1a?w=1200&q=70', 3);
+insert into destinations (id, title, tagline, description, emoji, highlights, image_url, is_custom, sort) values
+  ('paris', 'Paris & Disneyland', 'Eventyrslott, Frost-verden og Eiffeltårnet',
+   'Vi bor på hotell rett ved Disneyland Paris og har dager i begge parkene: Disneyland Park med slottet, og Disney Adventure World med den nye Frost-verdenen. En dag tar vi toget inn til Paris.',
+   '🏰',
+   array['To Disney-parker', 'Frost-verdenen (åpnet 2026)', 'Eiffeltårnet og båttur på Seinen', 'Croissanter til frokost'],
+   null, false, 1),
+  ('garda', 'Gardasjøen & Gardaland', 'Berg-og-dal-bane, LEGO-vannpark og bading',
+   'Vi bor ved Gardasjøen i Nord-Italia, rett ved Gardaland – Italias største fornøyelsespark. Resten av dagene bader vi i sjøen, tar båten mellom de små byene og spiser pizza og is.',
+   '🎢',
+   array['Gardaland fornøyelsespark', 'LEGOLAND Water Park', 'SEA LIFE-akvarium', 'Båttur på sjøen'],
+   null, false, 2),
+  ('sicilia', 'Sicilia – Etna & Taormina', 'Vulkan, canyon og varmt hav',
+   'Vi bor ved sjøen på østkysten av Sicilia. Vi drar opp på Etna – Europas største aktive vulkan – og vasser i det iskalde elvevannet i Alcantara-canyonen. Resten av tiden: strand, snorkling og granita.',
+   '🌋',
+   array['Tur opp på vulkanen Etna', 'Alcantara-canyonen', 'Strendene ved Taormina og Isola Bella', 'Is og granita hver dag'],
+   null, false, 3),
+  ('eget', 'Eget forslag', 'Har dere en bedre idé?',
+   'Velg dette og skriv inn hvor dere heller vil. Alle forslag blir tatt på alvor!',
+   '✨', null, null, true, 4);
 
 -- ---------------------------------------------------------------------
 --  Tidspunkt

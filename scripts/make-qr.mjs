@@ -16,6 +16,7 @@ const households = {
   'emilie-tommy': 'gcfe3qn2qj5r',
   'jonathan-nelly': '2e2cej68d8j3',
   sarah: 'ybmk7bw5x7dv',
+  test: 'pb9d6ni6pk7a', // testfamilien – ikke legg denne i en gave
 }
 
 await mkdir('qr', { recursive: true })
