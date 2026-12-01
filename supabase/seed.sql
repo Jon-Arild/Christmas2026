@@ -127,28 +127,31 @@ insert into questions (household_id, position, prompt, hint, accepted_answers) v
 
 -- ---------------------------------------------------------------------
 --  Reisemål: tre forslag + «eget forslag».
---  image_url er valgfri. Uten bilde vises et fargefelt med emojien.
---  Legg gjerne inn egne bilder (f.eks. lastet opp til Supabase Storage).
+--  images: bildegalleri (url + fotograf). Bildene er fra Unsplash (gratis å bruke).
+--  Uten bilder vises et fargefelt med emojien. Egne bilder kan lastes opp til Supabase Storage.
 -- ---------------------------------------------------------------------
-insert into destinations (id, title, tagline, description, emoji, highlights, image_url, is_custom, sort) values
+insert into destinations (id, title, tagline, description, emoji, highlights, transport, images, is_custom, sort) values
   ('paris', 'Paris & Disneyland', 'Eventyrslott, Frost-verden og Eiffeltårnet',
-   'Vi bor på hotell rett ved Disneyland Paris og har dager i begge parkene: Disneyland Park med slottet, og Disney Adventure World med den nye Frost-verdenen. En dag tar vi toget inn til Paris.',
+   'Vi leier et stort hus på landet øst for Paris, en kort kjøretur fra Disneyland Paris, så hele gjengen bor samlet. Vi har dager i begge parkene: Disneyland Park med slottet, og Disney Adventure World med den nye Frost-verdenen. En dag tar vi toget inn til Paris.',
    '🏰',
-   array['To Disney-parker', 'Frost-verdenen (åpnet 2026)', 'Eiffeltårnet og båttur på Seinen', 'Croissanter til frokost'],
-   null, false, 1),
+   array['Stort hus for hele gjengen', 'To Disney-parker', 'Frost-verdenen (åpnet 2026)', 'Eiffeltårnet og båttur på Seinen'],
+   'Leiebil til parkene og butikken – tog inn til Paris (bilen blir stående)',
+   '[{"url": "https://images.unsplash.com/photo-1534964542054-81ea785bde49?auto=format&fit=crop&w=1200&q=70", "credit": "42 North"}, {"url": "https://images.unsplash.com/photo-1597377779407-9c5b693b60eb?auto=format&fit=crop&w=1200&q=70", "credit": "Kitera Dent"}, {"url": "https://images.unsplash.com/photo-1568402028652-297e5f6fd07d?auto=format&fit=crop&w=1200&q=70", "credit": "Alex Azabache"}]'::jsonb, false, 1),
   ('garda', 'Gardasjøen & Gardaland', 'Berg-og-dal-bane, LEGO-vannpark og bading',
-   'Vi bor ved Gardasjøen i Nord-Italia, rett ved Gardaland – Italias største fornøyelsespark. Resten av dagene bader vi i sjøen, tar båten mellom de små byene og spiser pizza og is.',
+   'Vi leier et stort hus ved Gardasjøen i Nord-Italia – kanskje med basseng – så hele gjengen bor samlet. Gardaland, Italias største fornøyelsespark, ligger rett ved sjøen. Resten av dagene bader vi, tar båten mellom de små byene og spiser pizza og is.',
    '🎢',
-   array['Gardaland fornøyelsespark', 'LEGOLAND Water Park', 'SEA LIFE-akvarium', 'Båttur på sjøen'],
-   null, false, 2),
+   array['Stort hus ved sjøen', 'Gardaland fornøyelsespark', 'LEGOLAND Water Park og SEA LIFE-akvarium', 'Båttur til borgbyen Sirmione'],
+   'Leiebil – kort vei til Gardaland, og båtene går mellom byene rundt sjøen',
+   '[{"url": "https://images.unsplash.com/photo-1582668794373-7660b0169034?auto=format&fit=crop&w=1200&q=70", "credit": "Mariana Sandulovych"}, {"url": "https://images.unsplash.com/photo-1751392420922-99f4a09b5442?auto=format&fit=crop&w=1200&q=70", "credit": "Micaela Parente"}, {"url": "https://images.unsplash.com/photo-1582668189014-0fe7cd61d15c?auto=format&fit=crop&w=1200&q=70", "credit": "Mariana Sandulovych"}]'::jsonb, false, 2),
   ('sicilia', 'Sicilia – Etna & Taormina', 'Vulkan, canyon og varmt hav',
-   'Vi bor ved sjøen på østkysten av Sicilia. Vi drar opp på Etna – Europas største aktive vulkan – og vasser i det iskalde elvevannet i Alcantara-canyonen. Resten av tiden: strand, snorkling og granita.',
+   'Vi leier et stort hus på østkysten av Sicilia, nær Taormina, så hele gjengen bor samlet. Vi drar opp på Etna – Europas største aktive vulkan – og vasser i det iskalde elvevannet i Alcantara-canyonen. Resten av tiden: strand, snorkling og granita.',
    '🌋',
-   array['Tur opp på vulkanen Etna', 'Alcantara-canyonen', 'Strendene ved Taormina og Isola Bella', 'Is og granita hver dag'],
-   null, false, 3),
+   array['Stort hus nær sjøen', 'Tur opp på vulkanen Etna', 'Alcantara-canyonen', 'Strendene ved Taormina og Isola Bella'],
+   'Leiebil er nødvendig – Etna og canyonen ligger et stykke inn i landet',
+   '[{"url": "https://images.unsplash.com/photo-1464703278390-df5b3f1f61b2?auto=format&fit=crop&w=1200&q=70", "credit": "Mick Tinbergen"}, {"url": "https://images.unsplash.com/photo-1559424092-88b61cb7a6c2?auto=format&fit=crop&w=1200&q=70", "credit": "Asa Rodger"}, {"url": "https://images.unsplash.com/photo-1680460643038-c4b9a84b7ab1?auto=format&fit=crop&w=1200&q=70", "credit": "Peppe Occhipinti"}]'::jsonb, false, 3),
   ('eget', 'Eget forslag', 'Har dere en bedre idé?',
    'Velg dette og skriv inn hvor dere heller vil. Alle forslag blir tatt på alvor!',
-   '✨', null, null, true, 4);
+   '✨', null, null, null, true, 4);
 
 -- ---------------------------------------------------------------------
 --  Tidspunkt

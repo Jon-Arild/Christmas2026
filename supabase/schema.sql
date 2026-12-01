@@ -63,6 +63,8 @@ create table if not exists destinations (
 alter table destinations add column if not exists emoji      text;
 alter table destinations add column if not exists highlights text[];
 alter table destinations add column if not exists is_custom  boolean not null default false;
+alter table destinations add column if not exists images     jsonb;   -- [{ "url": ..., "credit": ... }]
+alter table destinations add column if not exists transport  text;    -- hvordan vi kommer oss rundt
 
 create table if not exists periods (
   id     text primary key,

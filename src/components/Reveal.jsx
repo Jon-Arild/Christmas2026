@@ -3,10 +3,43 @@ import { castVote, getReveal } from '../api.js'
 
 const INCLUDED = [
   ['✈️', 'Fly tur–retur'],
-  ['🏨', 'Hotell for alle'],
+  ['🏡', 'Stort hus til hele gjengen'],
+  ['🚗', 'Leiebil'],
   ['🍝', 'All mat og drikke'],
   ['🎟️', 'Billetter og aktiviteter'],
+  ['🍦', 'Is. Mye is.'],
 ]
+
+function Gallery({ images, emoji, sort }) {
+  const [index, setIndex] = useState(0)
+  if (!images?.length) {
+    return <div className={`dest-head dest-${sort}`}><span>{emoji}</span></div>
+  }
+  return (
+    <div className="gallery">
+      <div
+        className="gallery-track"
+        onScroll={(e) => {
+          const el = e.currentTarget
+          setIndex(Math.round(el.scrollLeft / el.clientWidth))
+        }}
+      >
+        {images.map((img, i) => (
+          <figure key={img.url} className="gallery-slide">
+            <img src={img.url} alt="" loading={i === 0 ? 'eager' : 'lazy'} />
+            {img.credit && <figcaption>Foto: {img.credit} / Unsplash</figcaption>}
+          </figure>
+        ))}
+      </div>
+      <span className="gallery-emoji">{emoji}</span>
+      {images.length > 1 && (
+        <div className="gallery-dots">
+          {images.map((img, i) => <span key={img.url} className={i === index ? 'on' : ''} />)}
+        </div>
+      )}
+    </div>
+  )
+}
 
 export default function Reveal({ token }) {
   const [data, setData] = useState(null)
@@ -83,13 +116,12 @@ export default function Reveal({ token }) {
         <div className="destinations">
           {data.destinations.map((d) => (
             <article key={d.id} className={`dest ${d.is_custom ? 'dest-custom' : ''}`}>
-              {d.image_url
-                ? <img src={d.image_url} alt="" loading="lazy" />
-                : <div className={`dest-head dest-${d.sort}`}><span>{d.emoji}</span></div>}
+              <Gallery images={d.images} emoji={d.emoji} sort={d.sort} />
               <div className="dest-body">
                 <h3>{d.title}</h3>
                 {d.tagline && <p className="tagline">{d.tagline}</p>}
                 {d.description && <p>{d.description}</p>}
+                {d.transport && <p className="transport">🚗 {d.transport}</p>}
                 {d.highlights?.length > 0 && (
                   <ul className="highlights">
                     {d.highlights.map((h) => <li key={h}>{h}</li>)}
