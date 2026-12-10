@@ -16,6 +16,12 @@ export default function Quiz({ token, state, onProgress }) {
   const [celebrate, setCelebrate] = useState(null)
   const inputRef = useRef(null)
 
+  // Hent fremdrift jevnlig – flere telefoner i samme familie (f.eks. på to steder) holder seg i takt.
+  useEffect(() => {
+    const t = setInterval(() => { if (!busy) onProgress() }, 8000)
+    return () => clearInterval(t)
+  }, [busy, onProgress])
+
   // Nullstill når vi går videre til neste spørsmål.
   useEffect(() => {
     setAnswer('')

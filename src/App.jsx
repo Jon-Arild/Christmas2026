@@ -5,6 +5,7 @@ import Intro from './components/Intro.jsx'
 import Quiz from './components/Quiz.jsx'
 import Waiting from './components/Waiting.jsx'
 import Reveal from './components/Reveal.jsx'
+import Admin from './components/Admin.jsx'
 
 const TOKEN_KEY = 'julegave-token'
 
@@ -17,7 +18,23 @@ function readToken() {
   try { return localStorage.getItem(TOKEN_KEY) } catch { return null }
 }
 
+const ADMIN_TOKEN = new URLSearchParams(window.location.search).get('admin')
+
 export default function App() {
+  if (ADMIN_TOKEN) {
+    return (
+      <>
+        <Snow count={20} />
+        <main className="shell shell-wide">
+          <Admin adminToken={ADMIN_TOKEN} />
+        </main>
+      </>
+    )
+  }
+  return <FamilyApp />
+}
+
+function FamilyApp() {
   const [token] = useState(readToken)
   const [state, setState] = useState(null)
   const [error, setError] = useState(null)

@@ -3,8 +3,8 @@ import { castVote, getReveal } from '../api.js'
 
 const INCLUDED = [
   ['✈️', 'Fly tur–retur'],
-  ['🏡', 'Stort hus til hele gjengen'],
-  ['🚗', 'Leiebil'],
+  ['🏡', 'Bolig til hele gjengen'],
+  ['🚗', 'Leiebil eller transport'],
   ['🍝', 'All mat og drikke'],
   ['🎟️', 'Billetter og aktiviteter'],
   ['🍦', 'Is. Mye is.'],
@@ -27,7 +27,7 @@ function Gallery({ images, emoji, sort }) {
         {images.map((img, i) => (
           <figure key={img.url} className="gallery-slide">
             <img src={img.url} alt="" loading={i === 0 ? 'eager' : 'lazy'} />
-            {img.credit && <figcaption>Foto: {img.credit} / Unsplash</figcaption>}
+            {img.credit && <figcaption>Foto: {img.credit}</figcaption>}
           </figure>
         ))}
       </div>

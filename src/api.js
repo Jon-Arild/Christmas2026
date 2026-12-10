@@ -30,3 +30,5 @@ export const castVote = (token, memberId, destinationId, periodId, wish, custom)
   })
 
 export const resetTest = (token) => rpc('reset_test', { p_token: token })
+
+export const getAdmin = (adminToken) => rpc('get_admin', { p_admin_token: adminToken })

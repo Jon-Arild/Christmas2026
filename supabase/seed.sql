@@ -3,15 +3,15 @@
 --  Kjør etter schema.sql. Filen kan kjøres på nytt: den sletter og
 --  legger inn alt innhold på nytt (stemmer og quiz-fremdrift nullstilles).
 --
---  Alt merket TODO bør byttes ut før QR-kodene skrives ut.
 -- =====================================================================
 
-truncate votes, solved_questions, questions, members, destinations, periods, households, settings restart identity cascade;
+truncate answer_log, votes, solved_questions, questions, members, destinations, periods, households, settings restart identity cascade;
 
 -- Avsløringen åpner julaften kl. 21:00 norsk tid.
 -- TIPS FOR TESTING: sett reveal_at til et tidspunkt i fortiden, test, og sett tilbake.
-insert into settings (id, reveal_at, votes_close_at)
-values (1, '2026-12-24 21:00:00+01', null);
+-- admin_token: den hemmelige delen av lenken til admin-dashbordet (?admin=...)
+insert into settings (id, reveal_at, votes_close_at, admin_token)
+values (1, '2026-12-24 21:00:00+01', null, 'i8by9grmr458kt47');
 
 -- ---------------------------------------------------------------------
 --  Familiene. token = den hemmelige delen av QR-lenken (?k=...)
@@ -68,54 +68,54 @@ insert into members (household_id, name, is_child, sort) values
 -- ---------------------------------------------------------------------
 insert into questions (household_id, position, prompt, hint, accepted_answers) values
   -- Christopher & Trine
-  ('christopher-trine', 1, 'Hvor mange barnebarn har mamma og pappa til sammen?',
-   'Tell alle sammen – også de som bor lengst unna 😉', array['9', 'ni']),
-  ('christopher-trine', 2, 'Hva blir våtere jo mer det tørker?',
-   'Du finner det på badet.', array['håndkle', 'håndkleet', 'et håndkle', 'handkle']),
-  ('christopher-trine', 3, 'TODO: Et spørsmål bare dere kan svare på (f.eks. et ferieminne)',
-   'TODO: hint', array['nisse']),
-  ('christopher-trine', 4, 'TODO: Et spørsmål Hedda eller Theo kan svare på',
-   'TODO: hint', array['nisse']),
+  ('christopher-trine', 1, 'Hvor mange gaver får man til sammen i «The Twelve Days of Christmas» – alle tolv dagene lagt sammen?',
+   'Dag 1: 1 gave. Dag 2: 1 + 2 = 3 gaver. Dag 3: 1 + 2 + 3 = 6 … Legg sammen alle tolv dagene.', array['364']),
+  ('christopher-trine', 2, 'Hva har et hode og en hale, men ingen kropp?',
+   'Du kan kaste den for å avgjøre noe.', array['mynt', 'mynten', 'en mynt', 'krone', 'kronestykke', 'pengestykke']),
+  ('christopher-trine', 3, 'Stokk om bokstavene til et juleord: K – E – R – P – A – E – P – K – E – P',
+   'Den kan formes som hjerter, griser og hus – og bakes i ovnen.', array['pepperkake', 'pepperkaker', 'pepperkaka', 'pepperkaken']),
+  ('christopher-trine', 4, 'Hvilket år ble filmen «Tre nøtter til Askepott» laget?',
+   'Tidlig på 1970-tallet. Svaret er et årstall.', array['1973']),
 
   -- Madelen & Chris
-  ('madelen-chris', 1, 'Hvor mange barn er det i familien deres?',
-   'Tell rundt middagsbordet.', array['4', 'fire']),
-  ('madelen-chris', 2, 'Hva har hals, men ikke hode?',
-   'Den står ofte på bordet i julen.', array['flaske', 'flaska', 'flasken', 'en flaske']),
-  ('madelen-chris', 3, 'TODO: Et spørsmål bare dere kan svare på (f.eks. et ferieminne)',
-   'TODO: hint', array['nisse']),
-  ('madelen-chris', 4, 'TODO: Et spørsmål Leah, Ada, Eliah eller Noah kan svare på',
-   'TODO: hint', array['nisse']),
+  ('madelen-chris', 1, '«Glade jul» er en oversettelse av en østerriksk julesang. Hva heter den på originalspråket?',
+   'Tysk. Første ord betyr «stille».', array['stille nacht', 'stille nacht heilige nacht', 'stillenacht']),
+  ('madelen-chris', 2, 'En far og sønnen hans er til sammen 36 år. Faren er 30 år eldre enn sønnen. Hvor gammel er sønnen?',
+   'Svaret er ikke 6!', array['3', 'tre', '3 år', 'tre år']),
+  ('madelen-chris', 3, 'Hvilket årstall er MMXXVII?',
+   'M = 1000, X = 10, V = 5, I = 1.', array['2027']),
+  ('madelen-chris', 4, 'Hvem komponerte balletten «Nøtteknekkeren»?',
+   'Russisk komponist som også skrev «Svanesjøen».', array['tsjajkovskij', 'tsjaikovskij', 'tchaikovsky', 'tchaikovskij', 'tsjaikovsky', 'tjajkovskij', 'tjaikovskij', 'tchaikowsky', 'pjotr tsjajkovskij', 'pjotr iljitsj tsjajkovskij']),
 
   -- Emilie & Tommy
-  ('emilie-tommy', 1, 'Hvor mange barn har dere?',
-   'Tell rundt middagsbordet.', array['3', 'tre']),
-  ('emilie-tommy', 2, 'Hva går og går, men kommer aldri til døra?',
-   'Den tikker.', array['klokke', 'klokka', 'klokken', 'en klokke', 'ur', 'uret']),
-  ('emilie-tommy', 3, 'TODO: Et spørsmål bare dere kan svare på (f.eks. et ferieminne)',
-   'TODO: hint', array['nisse']),
-  ('emilie-tommy', 4, 'TODO: Et spørsmål Sanna, Linnea eller Lavrans kan svare på',
-   'TODO: hint', array['nisse']),
+  ('emilie-tommy', 1, 'Hvor mange armer har et snøkrystall?',
+   'Et partall mellom 4 og 8.', array['6', 'seks']),
+  ('emilie-tommy', 2, 'Hva er neste tall i rekken: 1, 1, 2, 3, 5, 8, 13, …?',
+   'Legg sammen de to forrige tallene.', array['21', 'tjueen', 'tjueén', 'enogtjue']),
+  ('emilie-tommy', 3, 'Stokk om bokstavene til et juleord: T – E – J – R – L – E – U',
+   'Det står i stua og pyntes.', array['juletre', 'juletreet', 'juletrær']),
+  ('emilie-tommy', 4, 'I hvilken finsk by ligger «Julenissens landsby», rett på polarsirkelen?',
+   'Hovedstaden i finsk Lappland. Begynner på R.', array['rovaniemi']),
 
   -- Jonathan & Nelly
-  ('jonathan-nelly', 1, 'Hvor mange søsken har Jonathan?',
-   'Tell alle, også de som stjal den siste julekaka.', array['4', 'fire']),
-  ('jonathan-nelly', 2, 'Jo mer du tar av den, jo større blir den. Hva er det?',
-   'Du kan grave det.', array['hull', 'hullet', 'et hull']),
-  ('jonathan-nelly', 3, 'TODO: Et spørsmål bare dere kan svare på (f.eks. et ferieminne)',
-   'TODO: hint', array['nisse']),
-  ('jonathan-nelly', 4, 'TODO: Et spørsmål til',
-   'TODO: hint', array['nisse']),
+  ('jonathan-nelly', 1, 'Sankt Nikolas – opphavet til julenissen – var biskop i byen Myra. Hvilket land ligger Myra i i dag?',
+   'Landet ligger både i Europa og Asia.', array['tyrkia', 'türkiye', 'turkiye', 'tyrkiet']),
+  ('jonathan-nelly', 2, 'Jo flere du tar, jo flere legger du igjen. Hva er det?',
+   'Se ned i snøen.', array['fotspor', 'fotsporene', 'fotspor i snøen', 'skritt', 'fottrinn', 'spor']),
+  ('jonathan-nelly', 3, 'Hvilket år ble «Stille Nacht» («Glade jul») fremført for første gang?',
+   'Tidlig på 1800-tallet – årstallet består av to like halvdeler.', array['1818']),
+  ('jonathan-nelly', 4, 'Stokk om bokstavene til et juleord: N – J – E – S – T – U – E – L – R – J – E',
+   'Den lyser i vinduet eller på toppen av treet.', array['julestjerne', 'julestjerna', 'julestjernen', 'julestjerner']),
 
   -- Sarah
-  ('sarah', 1, 'Hvor mange nieser og nevøer har du?',
-   'Tell alle barnebarna.', array['9', 'ni']),
-  ('sarah', 2, 'Hva har mange tenner, men biter aldri?',
-   'Du bruker den om morgenen.', array['kam', 'kammen', 'en kam', 'glidelås']),
-  ('sarah', 3, 'TODO: Et spørsmål bare du kan svare på (f.eks. et barndomsminne)',
-   'TODO: hint', array['nisse']),
-  ('sarah', 4, 'TODO: Et spørsmål til',
-   'TODO: hint', array['nisse']),
+  ('sarah', 1, 'Hvilket år ble den første episoden av «Jul i Skomakergata» vist på NRK?',
+   'Slutten av 1970-tallet.', array['1979']),
+  ('sarah', 2, 'Jeg blir kortere jo lenger jeg lever. Hva er jeg?',
+   'Du tenner meg i adventstida.', array['lys', 'et lys', 'lyset', 'stearinlys', 'stearinlyset', 'kubbelys', 'telys', 'adventslys']),
+  ('sarah', 3, 'Hvilken dato feires Luciadagen?',
+   'Midt i adventstida – med lussekatter og lystog.', array['13 desember', '13', '13des', '13 des', 'trettende desember', '1312']),
+  ('sarah', 4, 'Stokk om bokstavene til noe søtt: G – S – I – R – A – M – N – I – P – S – A – R',
+   'Den deles ut til den som finner mandelen.', array['marsipangris', 'marsipangrisen', 'marsipangriser']),
 
   -- Testfamilien
   ('test', 1, 'Testspørsmål 1: Hvor mange barnebarn har dere?',
@@ -127,7 +127,8 @@ insert into questions (household_id, position, prompt, hint, accepted_answers) v
 
 -- ---------------------------------------------------------------------
 --  Reisemål: tre forslag + «eget forslag».
---  images: bildegalleri (url + fotograf). Bildene er fra Unsplash (gratis å bruke).
+--  images: bildegalleri (url + kreditering). Paris og Garda: Unsplash. Šibenik: bilder fra
+--  tilbudet fra Signaturreise (ligger i public/destinations/).
 --  Uten bilder vises et fargefelt med emojien. Egne bilder kan lastes opp til Supabase Storage.
 -- ---------------------------------------------------------------------
 insert into destinations (id, title, tagline, description, emoji, highlights, transport, images, is_custom, sort) values
@@ -136,19 +137,19 @@ insert into destinations (id, title, tagline, description, emoji, highlights, tr
    '🏰',
    array['Stort hus for hele gjengen', 'To Disney-parker', 'Frost-verdenen (åpnet 2026)', 'Eiffeltårnet og båttur på Seinen'],
    'Leiebil til parkene og butikken – tog inn til Paris (bilen blir stående)',
-   '[{"url": "https://images.unsplash.com/photo-1534964542054-81ea785bde49?auto=format&fit=crop&w=1200&q=70", "credit": "42 North"}, {"url": "https://images.unsplash.com/photo-1597377779407-9c5b693b60eb?auto=format&fit=crop&w=1200&q=70", "credit": "Kitera Dent"}, {"url": "https://images.unsplash.com/photo-1568402028652-297e5f6fd07d?auto=format&fit=crop&w=1200&q=70", "credit": "Alex Azabache"}]'::jsonb, false, 1),
+   '[{"url": "https://images.unsplash.com/photo-1534964542054-81ea785bde49?auto=format&fit=crop&w=1200&q=70", "credit": "42 North / Unsplash"}, {"url": "https://images.unsplash.com/photo-1597377779407-9c5b693b60eb?auto=format&fit=crop&w=1200&q=70", "credit": "Kitera Dent / Unsplash"}, {"url": "https://images.unsplash.com/photo-1568402028652-297e5f6fd07d?auto=format&fit=crop&w=1200&q=70", "credit": "Alex Azabache / Unsplash"}]'::jsonb, false, 1),
   ('garda', 'Gardasjøen & Gardaland', 'Berg-og-dal-bane, LEGO-vannpark og bading',
    'Vi leier et stort hus ved Gardasjøen i Nord-Italia – kanskje med basseng – så hele gjengen bor samlet. Gardaland, Italias største fornøyelsespark, ligger rett ved sjøen. Resten av dagene bader vi, tar båten mellom de små byene og spiser pizza og is.',
    '🎢',
    array['Stort hus ved sjøen', 'Gardaland fornøyelsespark', 'LEGOLAND Water Park og SEA LIFE-akvarium', 'Båttur til borgbyen Sirmione'],
    'Leiebil – kort vei til Gardaland, og båtene går mellom byene rundt sjøen',
-   '[{"url": "https://images.unsplash.com/photo-1582668794373-7660b0169034?auto=format&fit=crop&w=1200&q=70", "credit": "Mariana Sandulovych"}, {"url": "https://images.unsplash.com/photo-1751392420922-99f4a09b5442?auto=format&fit=crop&w=1200&q=70", "credit": "Micaela Parente"}, {"url": "https://images.unsplash.com/photo-1582668189014-0fe7cd61d15c?auto=format&fit=crop&w=1200&q=70", "credit": "Mariana Sandulovych"}]'::jsonb, false, 2),
-  ('sicilia', 'Sicilia – Etna & Taormina', 'Vulkan, canyon og varmt hav',
-   'Vi leier et stort hus på østkysten av Sicilia, nær Taormina, så hele gjengen bor samlet. Vi drar opp på Etna – Europas største aktive vulkan – og vasser i det iskalde elvevannet i Alcantara-canyonen. Resten av tiden: strand, snorkling og granita.',
-   '🌋',
-   array['Stort hus nær sjøen', 'Tur opp på vulkanen Etna', 'Alcantara-canyonen', 'Strendene ved Taormina og Isola Bella'],
-   'Leiebil er nødvendig – Etna og canyonen ligger et stykke inn i landet',
-   '[{"url": "https://images.unsplash.com/photo-1464703278390-df5b3f1f61b2?auto=format&fit=crop&w=1200&q=70", "credit": "Mick Tinbergen"}, {"url": "https://images.unsplash.com/photo-1559424092-88b61cb7a6c2?auto=format&fit=crop&w=1200&q=70", "credit": "Asa Rodger"}, {"url": "https://images.unsplash.com/photo-1680460643038-c4b9a84b7ab1?auto=format&fit=crop&w=1200&q=70", "credit": "Peppe Occhipinti"}]'::jsonb, false, 3),
+   '[{"url": "https://images.unsplash.com/photo-1582668794373-7660b0169034?auto=format&fit=crop&w=1200&q=70", "credit": "Mariana Sandulovych / Unsplash"}, {"url": "https://images.unsplash.com/photo-1751392420922-99f4a09b5442?auto=format&fit=crop&w=1200&q=70", "credit": "Micaela Parente / Unsplash"}, {"url": "https://images.unsplash.com/photo-1582668189014-0fe7cd61d15c?auto=format&fit=crop&w=1200&q=70", "credit": "Mariana Sandulovych / Unsplash"}]'::jsonb, false, 2),
+  ('sibenik', 'Kroatia – Šibenik & Amadria Park', 'Badeland, villa med basseng og Krka-fossene',
+   'Vi bor i villaer med eget oppvarmet basseng og badstue på Amadria Park – et stort feriested helt nede ved sjøen like utenfor Šibenik. Her er strender, Aquapark Dalmatia med vannsklier og lazy river, restauranter og en gammel dalmatisk landsby, alt innen gåavstand. En dag tar vi båt til fossene i Krka nasjonalpark, og en kveld spiser vi middag i gamlebyen i Šibenik.',
+   '⛵',
+   array['Villaer med eget oppvarmet basseng og badstue', 'Aquapark Dalmatia – vannsklier og lazy river', 'Båttur til fossene i Krka nasjonalpark', 'Middag i gamlebyen i Šibenik'],
+   'Fly Oslo–Split og privat transport til resorten (ca. 50 min) – alt annet ligger innen gåavstand',
+   '[{"url": "/destinations/sibenik-1.jpg", "credit": "Signaturreise"}, {"url": "/destinations/sibenik-2.jpg", "credit": "Signaturreise"}, {"url": "/destinations/sibenik-3.jpg", "credit": "Signaturreise"}, {"url": "/destinations/sibenik-4.jpg", "credit": "Signaturreise"}, {"url": "/destinations/sibenik-5.jpg", "credit": "Signaturreise"}]'::jsonb, false, 3),
   ('eget', 'Eget forslag', 'Har dere en bedre idé?',
    'Velg dette og skriv inn hvor dere heller vil. Alle forslag blir tatt på alvor!',
    '✨', null, null, null, true, 4);

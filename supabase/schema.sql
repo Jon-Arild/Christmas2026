@@ -15,6 +15,8 @@ create table if not exists settings (
   votes_close_at timestamptz                   -- valgfritt: når avstemningen stenger
 );
 
+alter table if exists settings add column if not exists admin_token text;
+
 create table if not exists households (
   id          text primary key,                -- f.eks. 'sarah'
   name        text not null,                   -- vises i appen
@@ -26,6 +28,10 @@ create table if not exists households (
 -- Testfamilie: egen tidslås, teller ikke med hos de andre, kan nullstilles.
 alter table households add column if not exists is_test boolean not null default false;
 alter table households add column if not exists reveal_at_override timestamptz;
+-- Til admin-dashbordet
+alter table households add column if not exists first_activity_at timestamptz;
+alter table households add column if not exists last_activity_at  timestamptz;
+alter table households add column if not exists revealed_seen_at  timestamptz;
 
 create table if not exists members (
   id            serial primary key,
@@ -82,7 +88,17 @@ create table if not exists votes (
 );
 alter table votes add column if not exists custom_destination text;
 
+-- Logg over alle svarforsøk (til admin-dashbordet)
+create table if not exists answer_log (
+  id           bigserial primary key,
+  household_id text not null references households(id) on delete cascade,
+  question_id  int  not null references questions(id) on delete cascade,
+  correct      boolean not null,
+  created_at   timestamptz not null default now()
+);
+
 alter table settings          enable row level security;
+alter table answer_log        enable row level security;
 alter table households        enable row level security;
 alter table members           enable row level security;
 alter table questions         enable row level security;
@@ -179,6 +195,14 @@ begin
       and normalize_answer(a) = normalize_answer(p_answer)
   ) into ok;
 
+  if exists (select 1 from questions where id = p_question_id and household_id = h.id) then
+    insert into answer_log (household_id, question_id, correct) values (h.id, p_question_id, ok);
+  end if;
+  update households
+     set first_activity_at = coalesce(first_activity_at, now()),
+         last_activity_at  = now()
+   where id = h.id;
+
   if ok then
     insert into solved_questions (household_id, question_id)
     values (h.id, p_question_id)
@@ -205,7 +229,7 @@ end $$;
 
 -- Selve avsløringen. Returnerer ingenting før quizen er løst OG klokka har passert avsløringstidspunktet.
 create or replace function get_reveal(p_token text) returns jsonb
-language plpgsql stable security definer set search_path = public as $$
+language plpgsql volatile security definer set search_path = public as $$
 declare
   h households;
 begin
@@ -219,6 +243,8 @@ begin
   if now() < reveal_time(h) then
     return jsonb_build_object('error', 'too_early');
   end if;
+
+  update households set revealed_seen_at = coalesce(revealed_seen_at, now()) where id = h.id;
 
   return jsonb_build_object(
     'household_id', h.id,
@@ -288,6 +314,7 @@ begin
         wish               = excluded.wish,
         updated_at         = now();
 
+  update households set last_activity_at = now() where id = h.id;
   return jsonb_build_object('ok', true);
 end $$;
 
@@ -303,8 +330,65 @@ begin
   end if;
   delete from solved_questions where household_id = h.id;
   delete from votes where member_id in (select id from members where household_id = h.id);
-  update households set solved_at = null, reveal_at_override = '2100-01-01' where id = h.id;
+  delete from answer_log where household_id = h.id;
+  update households
+     set solved_at = null, reveal_at_override = '2100-01-01',
+         first_activity_at = null, last_activity_at = null, revealed_seen_at = null
+   where id = h.id;
   return jsonb_build_object('ok', true);
+end $$;
+
+-- Admin-dashbord for mamma og pappa: alt om alle familier. Krever admin_token fra settings.
+create or replace function get_admin(p_admin_token text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  st settings;
+begin
+  select * into st from settings where id = 1;
+  if st.admin_token is null or p_admin_token is null or st.admin_token <> trim(p_admin_token) then
+    return jsonb_build_object('error', 'denied');
+  end if;
+
+  return jsonb_build_object(
+    'server_now', now(),
+    'reveal_at', st.reveal_at,
+    'votes_close_at', st.votes_close_at,
+    'destinations', (select jsonb_agg(jsonb_build_object('id', id, 'title', title, 'emoji', emoji) order by sort) from destinations),
+    'periods', (select jsonb_agg(jsonb_build_object('id', id, 'label', label) order by sort) from periods),
+    'households', (
+      select jsonb_agg(jsonb_build_object(
+        'id', h.id,
+        'name', h.name,
+        'is_test', h.is_test,
+        'solved_at', h.solved_at,
+        'first_activity_at', h.first_activity_at,
+        'last_activity_at', h.last_activity_at,
+        'revealed_seen_at', h.revealed_seen_at,
+        'reveal_at', reveal_time(h),
+        'questions', (
+          select jsonb_agg(jsonb_build_object(
+                   'position', q.position,
+                   'prompt', q.prompt,
+                   'solved', exists (select 1 from solved_questions s where s.household_id = h.id and s.question_id = q.id),
+                   'wrong', (select count(*) from answer_log l where l.question_id = q.id and l.household_id = h.id and not l.correct),
+                   'last_wrong', (select l.created_at from answer_log l where l.question_id = q.id and l.household_id = h.id and not l.correct order by l.created_at desc limit 1)
+                 ) order by q.position)
+          from questions q where q.household_id = h.id),
+        'members', (
+          select jsonb_agg(jsonb_build_object(
+                   'name', m.name,
+                   'is_child', m.is_child,
+                   'destination_id', v.destination_id,
+                   'custom_destination', v.custom_destination,
+                   'period_id', v.period_id,
+                   'wish', v.wish,
+                   'voted_at', v.updated_at
+                 ) order by m.sort)
+          from members m left join votes v on v.member_id = m.id
+          where m.household_id = h.id)
+      ) order by h.is_test, h.sort)
+      from households h)
+  );
 end $$;
 
 -- Bare API-funksjonene skal kunne kalles fra appen.
@@ -315,3 +399,4 @@ grant execute on function check_answer(text, int, text)                 to anon;
 grant execute on function get_reveal(text)                              to anon;
 grant execute on function cast_vote(text, int, text, text, text, text)  to anon;
 grant execute on function reset_test(text)                              to anon;
+grant execute on function get_admin(text)                               to anon;
